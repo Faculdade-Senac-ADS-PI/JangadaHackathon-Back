@@ -23,7 +23,9 @@ export function validarSync(corpo) {
     }
   }
   for (const [i, l] of lancamentos.entries()) {
-    if (!l || !id(l.id) || !id(l.clienteId) || !['fiado', 'pagamento'].includes(l.tipo)
+    // venda à vista não tem cliente (clienteId vazio); fiado e pagamento exigem cliente
+    const clienteOk = l?.tipo === 'avista' ? (l.clienteId ?? '') === '' : id(l?.clienteId);
+    if (!l || !id(l.id) || !clienteOk || !['fiado', 'pagamento', 'avista'].includes(l.tipo)
       || !Number.isSafeInteger(l.valor) || l.valor <= 0 || l.valor > MAX_VALOR
       || !textoOpc(l.descricao, 100) || !tempo(l.data) || !tempo(l.atualizadoEm) || !bool(l.removido)) {
       return `lancamentos[${i}] inválido`;

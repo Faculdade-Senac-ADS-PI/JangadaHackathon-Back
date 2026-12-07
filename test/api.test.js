@@ -60,6 +60,42 @@ test('lojas não enxergam dados umas das outras', async () => {
   assert.equal(d.clientes.length, 0);
 });
 
+test('aceita venda à vista sem cliente e recusa à vista com cliente', async () => {
+  const { codigo } = await (await post('/lojas')).json();
+  const avista = lanc({ id: 'v1', tipo: 'avista', clienteId: '', descricao: 'pão' });
+  let r = await post(`/lojas/${codigo}/sync`, { lancamentos: [avista] });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).lancamentos[0].tipo, 'avista');
+  r = await post(`/lojas/${codigo}/sync`, { lancamentos: [{ ...avista, id: 'v2', clienteId: 'c1' }] });
+  assert.equal(r.status, 400);
+  r = await post(`/lojas/${codigo}/sync`, { lancamentos: [lanc({ id: 'f2', clienteId: '' })] });
+  assert.equal(r.status, 400);
+});
+
+test('migra banco antigo (sem à vista) mantendo os dados', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const pasta = mkdtempSync(join(tmpdir(), 'caderneta-'));
+  const arq = join(pasta, 'antigo.db');
+  const velho = new DatabaseSync(arq);
+  velho.exec(`
+    CREATE TABLE lojas (codigo TEXT PRIMARY KEY, criado_em INTEGER NOT NULL, config TEXT NOT NULL DEFAULT '{}', config_atualizado_em INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE lancamentos (loja TEXT NOT NULL REFERENCES lojas(codigo) ON DELETE CASCADE, id TEXT NOT NULL, cliente_id TEXT NOT NULL,
+      tipo TEXT NOT NULL CHECK (tipo IN ('fiado', 'pagamento')), valor INTEGER NOT NULL CHECK (valor > 0), descricao TEXT NOT NULL DEFAULT '',
+      data INTEGER NOT NULL, atualizado_em INTEGER NOT NULL, removido INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (loja, id));
+    INSERT INTO lojas (codigo, criado_em) VALUES ('ABCDEF', 1);
+    INSERT INTO lancamentos VALUES ('ABCDEF', 'l1', 'c1', 'fiado', 500, '', 1, 1, 0);
+  `);
+  velho.close();
+  const b = abrirBanco(arq);
+  const d = b.sincronizar('ABCDEF', { lancamentos: [lanc({ id: 'v1', tipo: 'avista', clienteId: '' })] });
+  assert.deepEqual(d.lancamentos.map((l) => l.tipo).sort(), ['avista', 'fiado']);
+  b.fechar();
+  rmSync(pasta, { recursive: true, force: true });
+});
+
 test('responde CORS para o frontend em outro domínio', async () => {
   const r = await fetch(`${base}/lojas`, { method: 'OPTIONS', headers: { Origin: 'https://front.exemplo' } });
   assert.equal(r.status, 204);

@@ -32,7 +32,7 @@ npm test
 | Variável | Padrão | Para quê |
 |---|---|---|
 | `PORT` | `3001` | Porta HTTP |
-| `DB_PATH` | `dados/caderneta.db` | Arquivo do banco SQLite |
+| `DB_PATH` | `dados/caderneta.db` | Arquivo do banco SQLite. Em hospedagem (ex.: Railway), aponte para um volume persistente, como `/data/caderneta.db`, senão o banco é apagado a cada deploy |
 | `CORS_ORIGINS` | `*` | Domínios do frontend autorizados, separados por vírgula |
 
 ## Rotas
@@ -43,6 +43,16 @@ npm test
 | `GET` | `/api/lojas/:codigo` | estado completo da loja |
 | `POST` | `/api/lojas/:codigo/sync` | recebe `{ clientes, lancamentos, config }`, mescla e devolve o estado completo |
 | `GET` | `/api/saude` | health check |
+
+## Tipos de lançamento
+
+| Tipo | O que é | Cliente |
+|---|---|---|
+| `fiado` | cliente levou sem pagar | obrigatório |
+| `pagamento` | cliente pagou o fiado | obrigatório |
+| `avista` | venda paga na hora | vazio (`clienteId: ""`) |
+
+Bancos criados antes do tipo `avista` são migrados automaticamente na inicialização, sem perder dados.
 
 ## Como a sincronização funciona
 

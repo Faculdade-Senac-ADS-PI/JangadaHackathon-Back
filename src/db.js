@@ -7,6 +7,40 @@ import { randomInt } from 'node:crypto';
 const ALFABETO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sem 0/O, 1/I/L para não confundir
 export const FORMATO_CODIGO = /^[A-HJKMNP-Z2-9]{6}$/;
 
+// tipo: 'fiado' (cliente levou sem pagar), 'pagamento' (cliente pagou fiado), 'avista' (venda paga na hora, sem cliente)
+const tabelaLancamentos = (nome) => `CREATE TABLE IF NOT EXISTS ${nome} (
+      loja TEXT NOT NULL REFERENCES lojas(codigo) ON DELETE CASCADE,
+      id TEXT NOT NULL,
+      cliente_id TEXT NOT NULL DEFAULT '',
+      tipo TEXT NOT NULL CHECK (tipo IN ('fiado', 'pagamento', 'avista')),
+      valor INTEGER NOT NULL CHECK (valor > 0),
+      descricao TEXT NOT NULL DEFAULT '',
+      data INTEGER NOT NULL,
+      atualizado_em INTEGER NOT NULL,
+      removido INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (loja, id)
+    );`;
+
+/** Bancos criados antes da venda à vista têm o CHECK antigo: recria a tabela mantendo os dados. */
+function migrarAvista(db) {
+  const { sql } = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'lancamentos'").get();
+  if (sql.includes("'avista'")) return;
+  db.exec('BEGIN');
+  try {
+    db.exec(`
+      ${tabelaLancamentos('lancamentos_novo')}
+      INSERT INTO lancamentos_novo SELECT * FROM lancamentos;
+      DROP TABLE lancamentos;
+      ALTER TABLE lancamentos_novo RENAME TO lancamentos;
+      CREATE INDEX IF NOT EXISTS idx_lanc_cliente ON lancamentos (loja, cliente_id);
+    `);
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}
+
 export function abrirBanco(caminho = ':memory:') {
   if (caminho !== ':memory:') mkdirSync(dirname(caminho), { recursive: true });
   const db = new DatabaseSync(caminho);
@@ -29,20 +63,10 @@ export function abrirBanco(caminho = ':memory:') {
       removido INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (loja, id)
     );
-    CREATE TABLE IF NOT EXISTS lancamentos (
-      loja TEXT NOT NULL REFERENCES lojas(codigo) ON DELETE CASCADE,
-      id TEXT NOT NULL,
-      cliente_id TEXT NOT NULL,
-      tipo TEXT NOT NULL CHECK (tipo IN ('fiado', 'pagamento')),
-      valor INTEGER NOT NULL CHECK (valor > 0),
-      descricao TEXT NOT NULL DEFAULT '',
-      data INTEGER NOT NULL,
-      atualizado_em INTEGER NOT NULL,
-      removido INTEGER NOT NULL DEFAULT 0,
-      PRIMARY KEY (loja, id)
-    );
+    ${tabelaLancamentos('lancamentos')}
     CREATE INDEX IF NOT EXISTS idx_lanc_cliente ON lancamentos (loja, cliente_id);
   `);
+  migrarAvista(db);
 
   const st = {
     inserirLoja: db.prepare('INSERT INTO lojas (codigo, criado_em) VALUES (?, ?)'),
@@ -108,7 +132,7 @@ export function abrirBanco(caminho = ':memory:') {
         st.upsertCliente.run(codigo, c.id, c.nome, c.telefone ?? '', c.criadoEm, c.atualizadoEm, c.removido ? 1 : 0);
       }
       for (const l of lancamentos) {
-        st.upsertLancamento.run(codigo, l.id, l.clienteId, l.tipo, l.valor, l.descricao ?? '', l.data, l.atualizadoEm, l.removido ? 1 : 0);
+        st.upsertLancamento.run(codigo, l.id, l.clienteId ?? '', l.tipo, l.valor, l.descricao ?? '', l.data, l.atualizadoEm, l.removido ? 1 : 0);
       }
       if (config) {
         const { loja = '', pix = '' } = config;
