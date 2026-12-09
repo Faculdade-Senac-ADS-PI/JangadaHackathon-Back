@@ -1,0 +1,10 @@
+# Desenvolvimento local: Postgres do docker-compose.yml (docker compose up -d).
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/caderneta
+    username: caderneta
+    password: caderneta
+
+logging:
+  level:
+    br.com.caderneta: DEBUG

@@ -1,77 +1,121 @@
-# Caderneta — Backend
+# Caderneta API
 
-API da **Caderneta**, o caderno de fiado no celular.
-Desafio Jangada Senac 2026.2 · Rota Tecnologia · T1 Digitalização do pequeno negócio.
+Backend da **Caderneta**, um caderno de fiado digital para mercearias e pequeno comércio informal.
+Hackathon Jangada Senac 2026.2, tema T1: *Digitalização do pequeno negócio*.
 
-Frontend: [frontend-desafio-jangada-hackathon](https://github.com/Faculdade-Senac-ADS-PI/frontend-desafio-jangada-hackathon)
+## A ideia
 
-## Tecnologias
+O dono da mercearia anota quem levou fiado no caderno de papel e perde dinheiro porque esquece, erra a conta
+ou não sabe a quem cobrar primeiro. A Caderneta troca o caderno por um app simples (PWA, no celular), pensado
+para quem tem pouca escolaridade: poucos botões, valores em reais, frases curtas.
 
-- Node.js 22.13+ (usa o SQLite embutido `node:sqlite`, sem dependência nativa)
-- Express 5
-- Testes com `node:test`
+Este repositório é a **API**. O app (frontend) mora em outro repositório e conversa com ela por HTTP/JSON.
 
-## Rodando
+- **Fiado**: o cliente levou e ficou devendo.
+- **Pagamento**: o cliente pagou. Os pagamentos abatem os fiados **mais antigos primeiro** (FIFO).
+- **À vista**: venda paga na hora, sem cliente.
+- **Assistente**: regras simples (sem IA) que dizem *quem cobrar hoje* e *por quê*, em português claro.
+
+O servidor é a **fonte única de verdade**: o app é sempre online (não há sincronização offline).
+
+## Stack
+
+| | |
+|---|---|
+| Linguagem | Java 25 |
+| Framework | Spring Boot 4.2 (Web MVC, Data JPA, Security + OAuth2 Resource Server) |
+| Banco | PostgreSQL 16, migrações com Flyway |
+| Autenticação | Código da loja (6 caracteres) + PIN (4 a 6 números, BCrypt); JWT (acesso 60 min, renovação 7 dias) |
+| Documentação | Swagger UI (springdoc) em `/api/docs/` |
+| Testes | JUnit 5, Testcontainers (Postgres real), MockMvc, ArchUnit |
+| Hospedagem | Railway (Docker) |
+
+## Como rodar
+
+Precisa de **JDK 25** e **Docker**. O Maven vem junto (`mvnw`). Detalhes em [docs/guia_setup.md](docs/guia_setup.md).
 
 ```powershell
-npm install
+docker compose up -d                 # Postgres local
+.\mvnw spring-boot:run               # API em http://localhost:8000
 ```
+
+- Swagger: <http://localhost:8000/api/docs/>
+- Health: <http://localhost:8000/api/v1/health/>
+
+Loja de demonstração (a "Mercearia Exemplo", com Dona Maria, Seu Zé da Oficina, Carla, Pedrinho, Tia Lúcia e
+as vendas à vista dos últimos 40 dias), código `DEMA22` e PIN `1234`:
 
 ```powershell
-npm run dev
+.\mvnw spring-boot:run "-Dspring-boot.run.arguments=--popular-demo"
+.\mvnw spring-boot:run "-Dspring-boot.run.arguments=--remover-demo"
 ```
 
-A API sobe em http://localhost:3001.
+Testes (com o Docker ligado):
 
 ```powershell
-npm test
+.\mvnw verify
 ```
 
-## Variáveis de ambiente
+## Endpoints
 
-| Variável | Padrão | Para quê |
-|---|---|---|
-| `PORT` | `3001` | Porta HTTP |
-| `DB_PATH` | `dados/caderneta.db` | Arquivo do banco SQLite. Em hospedagem (ex.: Railway), aponte para um volume persistente, como `/data/caderneta.db`, senão o banco é apagado a cada deploy |
-| `CORS_ORIGINS` | `*` | Domínios do frontend autorizados, separados por vírgula |
+Base: `/api/v1`. JSON em `snake_case`. **Valores em centavos** (inteiros). Datas em ISO-8601 (`2026-12-07T15:30:00Z`).
+Tudo, exceto `health` e `auth`, exige `Authorization: Bearer <access>` e só enxerga a **loja do token**
+(dado de outra loja responde 404).
 
-## Rotas
+| Método e rota | O que faz |
+|---|---|
+| `GET /health/` | saúde do servidor |
+| `POST /auth/lojas` | cria a loja: `{pin, nome?, pix?}` → `{codigo, nome, pix, access, refresh}` (201) |
+| `POST /auth/login` | `{codigo, pin}` → `{codigo, nome, pix, access, refresh}` |
+| `POST /auth/refresh` | `{refresh}` → `{access, refresh}` (o refresh antigo deixa de valer) |
+| `GET /loja` | `{codigo, nome, pix, criado_em}` |
+| `PUT /loja` | troca `nome` e/ou `pix` (campo não enviado fica como está) |
+| `GET /clientes` | lista com `saldo` e `desde` (fiado mais antigo ainda em aberto) |
+| `POST /clientes` | `{nome, telefone?}` (201) |
+| `GET /clientes/{id}` | um cliente, com saldo |
+| `PUT /clientes/{id}` | troca `nome` e/ou `telefone` |
+| `DELETE /clientes/{id}` | apaga o cliente (204) |
+| `GET /clientes/{id}/lancamentos` | extrato: `{cliente_id, saldo, desde, lancamentos[]}`, mais recente primeiro |
+| `POST /lancamentos` | `{tipo: fiado\|pagamento\|avista, valor, cliente_id?, descricao?, data?}` (201) |
+| `DELETE /lancamentos/{id}` | desfaz o lançamento (204) |
+| `GET /relatorios/mes?ano=&mes=` | totais, a receber, taxa de recuperação, dias médios e dias com movimento |
+| `GET /assistente/insights` | quem cobrar hoje, risco por cliente e resumo do mês, cada um com o porquê |
 
-| Método | Rota | O que faz |
-|---|---|---|
-| `POST` | `/api/lojas` | cria uma loja e devolve `{ codigo }` (6 caracteres, sem cadastro) |
-| `GET` | `/api/lojas/:codigo` | estado completo da loja |
-| `POST` | `/api/lojas/:codigo/sync` | recebe `{ clientes, lancamentos, config }`, mescla e devolve o estado completo |
-| `GET` | `/api/saude` | health check |
+Erros sempre no formato `{"erro": true, "status_code": 400, "mensagem": "...", "detalhes": {...}}`.
 
-## Tipos de lançamento
+### Regras de lançamento
 
-| Tipo | O que é | Cliente |
-|---|---|---|
-| `fiado` | cliente levou sem pagar | obrigatório |
-| `pagamento` | cliente pagou o fiado | obrigatório |
-| `avista` | venda paga na hora | vazio (`clienteId: ""`) |
+- `valor`: inteiro em centavos, de 1 a 100 000 000 (R$ 1 milhão). `descricao`: até 100 caracteres.
+- `fiado` e `pagamento` exigem `cliente_id`; `avista` não pode ter cliente.
+- `data` é opcional (padrão: agora).
+- Pagamento maior que a dívida deixa o `saldo` negativo (o cliente pagou a mais).
 
-Bancos criados antes do tipo `avista` são migrados automaticamente na inicialização, sem perder dados.
+### Assistente (regras fixas)
 
-## Como a sincronização funciona
+| Risco | Quando |
+|---|---|
+| `cobrar_ja` | deve há 30 dias ou mais; ou há 15 dias ou mais e costuma levar 20 dias ou mais para pagar |
+| `atencao` | deve há 15 dias ou mais; ou há 7 dias ou mais e (costuma demorar, ou deve R$ 200 ou mais sem nunca ter pago) |
+| `bom_pagador` | o resto |
 
-O app é *offline-first*: o celular salva tudo localmente e envia ao backend o que mudou.
-Cada registro tem `atualizadoEm`; no `INSERT ... ON CONFLICT` o servidor só sobrescreve se a versão recebida for **mais nova** (*last write wins*).
-Exclusões viram `removido: true` (*tombstone*), para que apagar e desfazer também sincronizem entre aparelhos.
+A `prioridade` (0 a 100) soma valor (até 40), idade da dívida (até 40) e histórico de pagamento (até 20).
+"Quem cobrar hoje" traz até 5 clientes, do mais prioritário ao menos.
 
-## Estrutura
+## Segurança
 
-```
-src/
-  server.js      inicializa banco e servidor
-  app.js         rotas Express + CORS
-  db.js          schema SQLite e consultas
-  validacao.js   validação do corpo do /sync
-test/
-  api.test.js    testes de integração da API
-```
+- PIN guardado com BCrypt; JWT assinado com `SECRET_KEY` (obrigatória em produção).
+- Limite de requisições: login (5/min por IP), cadastro de loja, renovação de token e tentativas de PIN por código.
+- CORS só para as origens de `CORS_ALLOWED_ORIGINS`; cabeçalhos de segurança (HSTS, X-Frame-Options etc.).
+- Swagger fechado em produção (`API_DOCS_PUBLICAS=true` para abrir).
 
-## Limitações conhecidas
+## Documentação
 
-- O código da loja é a única chave de acesso. Próximos passos: PIN opcional e limite de requisições.
+- [docs/arquitetura.md](docs/arquitetura.md): módulos, camadas e decisões
+- [docs/guia_setup.md](docs/guia_setup.md): montar o ambiente
+- [docs/versionamento.md](docs/versionamento.md): SemVer e Conventional Commits
+- [DEPLOY.md](DEPLOY.md): publicar no Railway
+- [CHANGELOG.md](CHANGELOG.md): histórico de versões
+- [.env.example](.env.example): variáveis de ambiente
+
+> A primeira versão deste backend (Node + Express + SQLite, offline-first com `/sync`) ficou no histórico do
+> Git. A versão 2.0.0 é a reescrita em Java.

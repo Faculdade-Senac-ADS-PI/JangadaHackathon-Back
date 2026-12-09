@@ -1,0 +1,61 @@
+# Configuração comum a todos os ambientes.
+# Perfis: dev (padrão, Postgres do docker compose), prod (Railway), test (Testcontainers).
+spring:
+  application:
+    name: caderneta-api
+  profiles:
+    default: dev
+  jackson:
+    # A API devolve JSON em snake_case (ex.: a_receber, cliente_id).
+    property-naming-strategy: SNAKE_CASE
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+
+server:
+  port: ${PORT:8000}
+  # Atrás do proxy da hospedagem, usa X-Forwarded-* para montar as URLs absolutas.
+  forward-headers-strategy: framework
+
+caderneta:
+  # Chave HMAC (HS256) que assina os JWT. Em produção é obrigatória (variável SECRET_KEY).
+  secret-key: ${SECRET_KEY:chave-somente-para-desenvolvimento-troque-em-producao-0123456789}
+  # Origens que podem chamar a API pelo navegador (separadas por vírgula).
+  cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  cors-liberar-tudo: ${CORS_LIBERAR_TUDO:false}
+  # Swagger (/api/docs/). Em produção fica fechado, a menos que API_DOCS_PUBLICAS=true.
+  api-docs-publicas: ${API_DOCS_PUBLICAS:true}
+  # Fuso usado para agrupar os lançamentos por dia e por mês nos relatórios.
+  fuso: ${FUSO:America/Sao_Paulo}
+  limites:
+    anon: ${THROTTLE_ANON:600/hour}
+    user: ${THROTTLE_USER:3000/hour}
+    login: ${THROTTLE_LOGIN:5/min}
+    registro: ${THROTTLE_REGISTRO:10/hour}
+    token: ${THROTTLE_TOKEN:30/min}
+    # Tentativas de PIN contra um mesmo código de loja (de qualquer IP).
+    pin-por-codigo: ${THROTTLE_PIN_CODIGO:20/hour}
+    # Quantos proxies existem na frente da API (Railway = 1). Define qual IP do X-Forwarded-For vale.
+    num-proxies: ${NUM_PROXIES:0}
+
+springdoc:
+  api-docs:
+    path: /api/schema/
+    enabled: ${caderneta.api-docs-publicas}
+  swagger-ui:
+    path: /api/docs/
+    enabled: ${caderneta.api-docs-publicas}
+    persist-authorization: true
+    deep-linking: true
+    tags-sorter: alpha
+
+logging:
+  pattern:
+    console: "[%d{yyyy-MM-dd HH:mm:ss}] %-5level %logger{36} %msg%n"

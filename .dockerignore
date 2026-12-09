@@ -1,0 +1,10 @@
+# Fora da imagem: o que não faz parte da aplicação ou é recriado no build.
+.git
+.github
+target
+
+docs
+.env
+.env.*
+!.env.example
+dados
