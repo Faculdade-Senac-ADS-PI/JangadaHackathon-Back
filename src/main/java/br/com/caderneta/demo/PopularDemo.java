@@ -57,6 +57,19 @@ public class PopularDemo implements ApplicationRunner {
             new Pessoa("Tia Lúcia", "85977776666", List.of(
                     new Mov(35, "fiado", 6000, "Compras do mês"), new Mov(6, "pagamento", 2000, ""))));
 
+    /** Tabela de preços da mercearia exemplo: nome, variante e preço em centavos. */
+    private record Preco(String nome, String variante, long preco) {
+    }
+
+    static final List<Preco> PRECOS = List.of(
+            new Preco("Arroz", "1 kg", 650), new Preco("Arroz", "5 kg", 2800),
+            new Preco("Feijão", "1 kg", 890), new Preco("Açúcar", "1 kg", 520),
+            new Preco("Café", "250 g", 1290), new Preco("Café", "500 g", 2390),
+            new Preco("Leite", "1 L", 550), new Preco("Pão francês", "unidade", 80),
+            new Preco("Óleo", "900 ml", 790), new Preco("Ovos", "dúzia", 1100),
+            new Preco("Refrigerante", "2 L", 990), new Preco("Refrigerante", "lata", 450),
+            new Preco("Bombom", "", 150), new Preco("Botijão de gás", "13 kg", 11000));
+
     private static final int[] DIAS_VENDAS_A_VISTA =
             {0, 0, 1, 1, 2, 3, 3, 5, 6, 6, 8, 9, 12, 13, 15, 19, 22, 26, 29, 33, 36, 40};
 
@@ -98,6 +111,13 @@ public class PopularDemo implements ApplicationRunner {
         Integer criados = transacao.execute(status -> {
             Integer existe = jdbc.queryForObject("select count(*) from lojas where codigo = ?", Integer.class, CODIGO_DEMO);
             if (existe != null && existe > 0) {
+                // loja criada antes da tabela de preços: ganha os produtos de exemplo uma vez
+                UUID existente = jdbc.queryForObject("select id from lojas where codigo = ?", UUID.class, CODIGO_DEMO);
+                Integer produtos = jdbc.queryForObject("select count(*) from produtos where loja_id = ?",
+                        Integer.class, existente);
+                if (produtos != null && produtos == 0) {
+                    inserirPrecos(existente);
+                }
                 return 0;
             }
             Instant agora = relogio.instant();
@@ -105,6 +125,7 @@ public class PopularDemo implements ApplicationRunner {
             jdbc.update("insert into lojas (id, codigo, pin_hash, nome, pix) values (?, ?, ?, ?, ?)",
                     lojaId, CODIGO_DEMO, encoder.encode(pin), "Mercearia Exemplo", "");
 
+            inserirPrecos(lojaId);
             int total = 0;
             for (Pessoa p : PESSOAS) {
                 UUID clienteId = UUID.randomUUID();
@@ -136,6 +157,13 @@ public class PopularDemo implements ApplicationRunner {
         Integer apagadas = transacao.execute(status ->
                 jdbc.update("delete from lojas where codigo = ?", CODIGO_DEMO));
         return apagadas == null ? 0 : apagadas;
+    }
+
+    private void inserirPrecos(UUID lojaId) {
+        for (Preco p : PRECOS) {
+            jdbc.update("insert into produtos (id, loja_id, nome, variante, preco) values (?, ?, ?, ?, ?)",
+                    UUID.randomUUID(), lojaId, p.nome(), p.variante(), p.preco());
+        }
     }
 
     private void inserirLancamento(UUID lojaId, UUID clienteId, String tipo, long valor, String descricao,

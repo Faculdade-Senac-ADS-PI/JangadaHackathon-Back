@@ -29,7 +29,7 @@ class ArquiteturaTest {
     /** Módulos que não fazem parte do núcleo limpo: domínio e aplicação não podem conhecê-los. */
     private static final String[] OUTROS_MODULOS = {
             "br.com.caderneta.core..", "br.com.caderneta.lojas..", "br.com.caderneta.clientes..",
-            "br.com.caderneta.demo.."};
+            "br.com.caderneta.demo..", "br.com.caderneta.produtos.."};
 
     @ArchTest
     static final ArchRule dominioNaoConheceFrameworkNemOutrasCamadas = noClasses()
@@ -77,10 +77,10 @@ class ArquiteturaTest {
 
     @ArchTest
     static final ArchRule modulosSimplesSoUsamAAplicacaoDosLancamentos = noClasses()
-            .that().resideInAnyPackage("..clientes..", "..lojas..", "..demo..", "..core..")
+            .that().resideInAnyPackage("..clientes..", "..lojas..", "..demo..", "..core..", "..produtos..")
             .should().dependOnClassesThat().resideInAnyPackage(
                     "..lancamentos.dominio..", "..relatorios.dominio..", "..assistente.dominio..",
                     "..relatorios.infraestrutura..", "..assistente.infraestrutura..",
                     "..relatorios.web..", "..assistente.web..")
-            .because("clientes, lojas e demo falam com os módulos limpos só pelos casos de uso (aplicação)");
+            .because("clientes, lojas, produtos e demo falam com os módulos limpos só pelos casos de uso (aplicação)");
 }

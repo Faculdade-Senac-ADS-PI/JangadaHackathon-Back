@@ -43,6 +43,11 @@ class PopularDemoTest extends TesteApi {
                 .andExpect(jsonPath("$[3].saldo").value(5390))     // Seu Zé
                 .andExpect(jsonPath("$[4].saldo").value(4000));    // Tia Lúcia
 
+        // tabela de preços de exemplo, com variantes do mesmo produto
+        getComo("/api/v1/produtos", loja)
+                .andExpect(jsonPath("$.length()").value(14))
+                .andExpect(jsonPath("$[?(@.nome == 'Arroz' && @.variante == '5 kg')].preco").value(2800));
+
         // o assistente manda cobrar quem deve há mais de um mês
         getComo("/api/v1/assistente/insights", loja)
                 .andExpect(jsonPath("$.cobrar_hoje.length()").value(2))
@@ -54,6 +59,7 @@ class PopularDemoTest extends TesteApi {
     void rodarDeNovoNaoDuplicaEORemoverApagaTudo() throws Exception {
         assertThat(demo.popular()).isEqualTo(33);
         assertThat(demo.popular()).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from produtos", Integer.class)).isEqualTo(14);
         assertThat(jdbc.queryForObject("select count(*) from lojas where codigo = ?", Integer.class,
                 PopularDemo.CODIGO_DEMO)).isEqualTo(1);
 
@@ -61,7 +67,18 @@ class PopularDemoTest extends TesteApi {
         assertThat(jdbc.queryForObject("select count(*) from lojas", Integer.class)).isZero();
         assertThat(jdbc.queryForObject("select count(*) from clientes", Integer.class)).isZero();
         assertThat(jdbc.queryForObject("select count(*) from lancamentos", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from produtos", Integer.class)).isZero();
         assertThat(demo.remover()).isZero();
+    }
+
+    @Test
+    void lojaDemoAntigaGanhaATabelaDePrecosUmaVez() throws Exception {
+        assertThat(demo.popular()).isEqualTo(33);
+        jdbc.update("delete from produtos"); // como a demo criada antes da tabela de preços
+        assertThat(demo.popular()).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from produtos", Integer.class)).isEqualTo(14);
+        assertThat(demo.popular()).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from produtos", Integer.class)).isEqualTo(14);
     }
 
     @Test

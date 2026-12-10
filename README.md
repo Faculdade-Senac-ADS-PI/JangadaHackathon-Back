@@ -76,6 +76,11 @@ Tudo, exceto `health` e `auth`, exige `Authorization: Bearer <access>` e só enx
 | `PUT /clientes/{id}` | troca `nome` e/ou `telefone` |
 | `DELETE /clientes/{id}` | apaga o cliente (204) |
 | `GET /clientes/{id}/lancamentos` | extrato: `{cliente_id, saldo, desde, lancamentos[]}`, mais recente primeiro |
+| `GET /produtos` | tabela de preços: `[{id, nome, variante, preco}]`, em ordem de nome e variante |
+| `POST /produtos` | `{nome, variante?, preco}` (201). Mesmo nome e variante de novo: 409 |
+| `PUT /produtos/{id}` | troca `nome`, `variante` e/ou `preco` |
+| `DELETE /produtos/{id}` | tira o produto da tabela (204) |
+| `POST /produtos/importar` | `{itens: [{nome, variante?, preco}]}` (até 1000): cria os novos e troca o preço dos que já existem; tudo ou nada |
 | `POST /lancamentos` | `{tipo: fiado\|pagamento\|avista, valor, cliente_id?, descricao?, data?}` (201) |
 | `DELETE /lancamentos/{id}` | desfaz o lançamento (204) |
 | `GET /relatorios/mes?ano=&mes=` | totais, a receber, taxa de recuperação, dias médios e dias com movimento |

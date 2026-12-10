@@ -6,6 +6,11 @@ Todas as mudanças relevantes do projeto ficam aqui. O formato segue o
 
 ## [Não lançado]
 
+### Adicionado
+- Tabela de preços (`/produtos`, migração `V2__produtos.sql`): produtos com variante (Arroz 1 kg, Arroz 5 kg)
+  e preço em centavos, editável, com importação em lote de planilha (`POST /produtos/importar`).
+- A loja de demonstração ganha uma tabela de preços de exemplo (também quando a demo já existia).
+
 ## [2.0.0] - 2026-12-08
 
 Reescrita do backend de Node (Express + SQLite) para Java (Spring Boot). **Contrato novo**: o app deixa de ser
