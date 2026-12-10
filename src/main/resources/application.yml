@@ -23,6 +23,9 @@ server:
   port: ${PORT:8000}
   # Atrás do proxy da hospedagem, usa X-Forwarded-* para montar as URLs absolutas.
   forward-headers-strategy: framework
+  # Cookies de outros projetos em localhost (valem para todas as portas) podem passar do limite padrão
+  # de 8 KB do Tomcat e causar "400 Bad Request" sem corpo. A API não usa cookies, mas aceita cabeçalhos maiores.
+  max-http-request-header-size: 32KB
 
 caderneta:
   # Chave HMAC (HS256) que assina os JWT. Em produção é obrigatória (variável SECRET_KEY).
