@@ -37,7 +37,7 @@ jobs:
       # Em caso de falha, guarda os relatórios para ver qual teste quebrou.
       - name: Guardar relatórios dos testes
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: relatorios-dos-testes
           path: target/surefire-reports/
