@@ -1,0 +1,12 @@
+# Produção (Railway). O DataSource é montado em DataSourceProducao a partir de DATABASE_URL.
+caderneta:
+  # Sem valor padrão de propósito: em produção a aplicação não sobe sem SECRET_KEY.
+  secret-key: ${SECRET_KEY}
+  api-docs-publicas: ${API_DOCS_PUBLICAS:false}
+  limites:
+    num-proxies: ${NUM_PROXIES:1}
+
+logging:
+  level:
+    root: WARN
+    br.com.caderneta: INFO

@@ -1,0 +1,5 @@
+# Testes: o Postgres vem do Testcontainers (ver TestcontainersConfiguration), então não há datasource aqui.
+logging:
+  level:
+    org.springframework.web: WARN
+    org.hibernate: WARN

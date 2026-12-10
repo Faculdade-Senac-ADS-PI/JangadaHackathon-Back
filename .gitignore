@@ -1,6 +1,37 @@
-node_modules/
+# ============================================================
+# .gitignore - Arquivos que NAO devem ser versionados
+# ============================================================
+
+# Variáveis de ambiente (contêm segredos - NUNCA versionar!)
+.env
+.env.*
+!.env.example
+
+# Java / Maven (Spring Boot)
+target/
+HELP.md
+.mvn/wrapper/maven-wrapper.jar
+.classpath
+.project
+.settings/
+*.iml
+
+# Logs
+logs/
+*.log
+
+# IDEs e editores
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+
+# Dados locais da versão Node (legado, não usados mais)
 dados/
 *.db
 *.db-wal
 *.db-shm
-.env

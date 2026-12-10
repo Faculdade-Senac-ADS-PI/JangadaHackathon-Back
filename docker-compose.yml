@@ -1,0 +1,24 @@
+# Postgres local para desenvolvimento.
+#   docker compose up -d      sobe o banco
+#   docker compose down       desliga (os dados ficam guardados)
+#   docker compose down -v    desliga e apaga os dados
+services:
+  db:
+    image: postgres:16
+    container_name: caderneta-db
+    environment:
+      POSTGRES_DB: caderneta
+      POSTGRES_USER: caderneta
+      POSTGRES_PASSWORD: caderneta
+    ports:
+      - "5432:5432"
+    volumes:
+      - caderneta-dados:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U caderneta -d caderneta"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  caderneta-dados:

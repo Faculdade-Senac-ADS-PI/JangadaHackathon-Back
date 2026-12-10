@@ -1,0 +1,37 @@
+# Exige que o título do PR siga o padrão semântico (Conventional Commits), ex.: "feat(lancamentos): adiciona filtro".
+# Com "Squash and merge", o título do PR vira o commit na main (veja docs/versionamento.md).
+name: Título do PR
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  titulo:
+    name: Título semântico
+    runs-on: ubuntu-latest
+    steps:
+      - uses: amannn/action-semantic-pull-request@v5
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          types: |
+            feat
+            fix
+            perf
+            refactor
+            docs
+            test
+            build
+            ci
+            chore
+            style
+            revert
+          requireScope: false
+          subjectPattern: ^[a-záàâãéêíóôõúç0-9].+$
+          subjectPatternError: |
+            A descrição "{subject}" do título do PR deve começar com letra minúscula ou número.
+            Exemplo: feat(lancamentos): adiciona filtro por faixa de preço
